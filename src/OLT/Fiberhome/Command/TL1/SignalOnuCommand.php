@@ -26,7 +26,10 @@ class SignalOnuCommand extends AbstractTL1Command
         if (!empty($data)) {
             return $data[0];
         }
-        return 0;
+        throw new \LLENON\OltInformation\Exceptions\OltCommandException(
+            'ONU RxPower is unavailable in TL1 response.',
+            '',
+        );
     }
 
 
