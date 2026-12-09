@@ -44,7 +44,8 @@ final class EthernetPortsStringParser implements StringParserInterface
                 $port['linkUp'],
                 EthernetSpeed::toMbps($port['speed']),
                 $port['label'],
-                $port['speed']
+                $port['speed'],
+                EthernetSpeed::duplex($port['speed'])
             ),
             $ports
         );

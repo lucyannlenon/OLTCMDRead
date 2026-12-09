@@ -36,7 +36,8 @@ final class EthernetPortsStringParser implements StringParserInterface
             }
 
             $speed = isset($columns['SPEED']) ? EthernetSpeed::raw($cells[$columns['SPEED']] ?? null) : null;
-            $ports[] = new OnuEthernetPort(count($ports) + 1, $oper === 'UP', EthernetSpeed::toMbps($speed), null, $speed);
+            $duplex = isset($columns['DUPLEX']) ? EthernetSpeed::duplex($cells[$columns['DUPLEX']] ?? null) : null;
+            $ports[] = new OnuEthernetPort(count($ports) + 1, $oper === 'UP', EthernetSpeed::toMbps($speed), null, $speed, $duplex);
         }
 
         return $ports;

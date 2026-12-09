@@ -40,9 +40,9 @@ function portsArray(array $ports): array
     return array_map(static fn (OnuEthernetPort $port): array => $port->toArray(), $ports);
 }
 
-function port(int $port, ?bool $linkUp, ?int $speedMbps, ?string $label, ?string $speedRaw): array
+function port(int $port, ?bool $linkUp, ?int $speedMbps, ?string $label, ?string $speedRaw, ?string $duplex = null): array
 {
-    return ['port' => $port, 'label' => $label, 'linkUp' => $linkUp, 'speedMbps' => $speedMbps, 'speedRaw' => $speedRaw];
+    return ['port' => $port, 'label' => $label, 'linkUp' => $linkUp, 'speedMbps' => $speedMbps, 'speedRaw' => $speedRaw, 'duplex' => $duplex];
 }
 
 function vendorOlt(string $model): OLT
@@ -308,7 +308,7 @@ $result = (new ZteFeatureAdapter($connection))->ethernetPorts($onu('ZTE', '1/3/1
 expect($connection->commands === ['show gpon remote-onu interface eth gpon_onu-1/3/11:9'], 'ZTE must read every port of the ONU.');
 expect($result->feature === OltFeature::ETHERNET_STATE && $result->state === OltFeatureState::SUPPORTED, 'ZTE ports must be supported.');
 expect(portsArray($result->value) === [
-    port(1, true, 1000, 'eth_0/1', 'full-1000'),
+    port(1, true, 1000, 'eth_0/1', 'full-1000', 'full'),
     port(2, false, null, 'eth_0/2', 'unknown'),
 ], 'ZTE link comes from Operate status and speed from Speed status.');
 
@@ -317,7 +317,7 @@ $connection = new FakeDatacomConnection($datacomReply);
 $result = (new DatacomFeatureAdapter($connection))->ethernetPorts($onu('DATACOM', '1/1/3', '69'));
 expect($connection->commands === ['show interface gpon 1/1/3 onu 69 ethernet'], 'DATACOM must read every port of the ONU.');
 expect(portsArray($result->value) === [
-    port(1, true, 1000, 'ethernet 1', '1 Gbit/s Full-Duplex'),
+    port(1, true, 1000, 'ethernet 1', '1 Gbit/s Full-Duplex', 'full'),
     port(2, false, null, 'ethernet 2', null),
 ], 'DATACOM must keep ports without link.');
 
@@ -326,7 +326,7 @@ $connection = new FakeFiberhomeConnection($fiberhomeReply);
 $result = (new FiberhomeFeatureAdapter($connection))->ethernetPorts($onu('FIBERHOME', 'NA-NA-15-6', '99'));
 expect($connection->commands === ['LST-ONULANINFO::OLTID=192.0.2.10,PONID=NA-NA-15-6,ONUIDTYPE=MAC,ONUID=TEST00000001:CTAG::;'], 'Fiberhome must address the ONU by serial.');
 expect(portsArray($result->value) === [
-    port(1, true, 1000, null, 'Auto-1000M'),
+    port(1, true, 1000, null, 'Auto-1000M', 'full'),
     port(2, false, null, null, 'Auto-negotiation'),
     port(3, false, null, null, 'Auto-negotiation'),
 ], 'Fiberhome link comes from OperStatus (not AdminStatus) and the port number from the row order.');
@@ -348,13 +348,13 @@ $connection = new FakeVsolGponPortsConnection($vsolGponReply);
 $result = (new VSolGponFeatureAdapter($connection))->ethernetPorts($onu('VSOLGPON', '0/6', '10'));
 expect($connection->commands === ['pon 6: show onu 10 eth'], 'VSOL GPON must read every port in the PON context.');
 expect(portsArray($result->value) === [
-    port(1, true, 1000, 'eth_0/1', 'full-1000'),
+    port(1, true, 1000, 'eth_0/1', 'full-1000', 'full'),
     port(2, false, null, 'eth_0/2', 'auto'),
 ], 'VSOL GPON link comes from Operate status.');
 
 $result = (new VSolGponFeatureAdapter(new FakeVsolGponPortsConnection($vsolGponLegacyReply)))->ethernetPorts($onu('VSOLGPON', '1', '4'));
 expect(portsArray($result->value) === [
-    port(1, true, 100, 'eth_0/1', 'full-100'),
+    port(1, true, 100, 'eth_0/1', 'full-100', 'full'),
     port(2, false, null, 'eth_0/2', 'unknown'),
 ], 'VSOL GPON V1.4.8R reports the link as "Link status".');
 
@@ -378,6 +378,18 @@ $status = (new CDataFeatureAdapter(new FakeCdataConnection($cdataReply)))->ether
 expect($status->state === OltFeatureState::SUPPORTED && $status->value->toArray()['state'] === 'down' && $status->value->speedMbps === 100, 'CDATA single-port status must come from the port list.');
 $status = (new CDataFeatureAdapter(new FakeCdataConnection($cdataReply)))->ethernetStatus($onu('CDATA', '0/0/6', '7'), 5);
 expect($status->state === OltFeatureState::UNAVAILABLE && $status->reasonCode === 'ETHERNET_PORT_UNAVAILABLE', 'A missing CDATA port is unavailable.');
+
+// --- duplex
+expect(\LLENON\OltInformation\OLT\Utils\Ethernet\EthernetSpeed::duplex('half-100') === 'half', 'ZTE half-100 is half-duplex.');
+expect(\LLENON\OltInformation\OLT\Utils\Ethernet\EthernetSpeed::duplex('100 Mbit/s Half-Duplex') === 'half', 'DATACOM Half-Duplex is half.');
+expect(\LLENON\OltInformation\OLT\Utils\Ethernet\EthernetSpeed::duplex('10M/Half') === 'half', 'CDATA 10M/Half is half.');
+expect(\LLENON\OltInformation\OLT\Utils\Ethernet\EthernetSpeed::duplex('Auto-Half') === 'half', 'Fiberhome Auto-Half is half.');
+expect(\LLENON\OltInformation\OLT\Utils\Ethernet\EthernetSpeed::duplex('auto') === null, 'Configuration text has no duplex.');
+expect(\LLENON\OltInformation\OLT\Utils\Ethernet\EthernetSpeed::duplex(null) === null, 'No text has no duplex.');
+
+$halfCdata = str_replace('100M/Full', '100M/Half', $cdataReply);
+$result = (new CDataFeatureAdapter(new FakeCdataConnection(str_replace('  2    eth  on          off ', '  2    eth  on          on  ', $halfCdata))))->ethernetPorts($onu('CDATA', '0/0/6', '7'));
+expect($result->value[1]->duplex === 'half', 'CDATA reports a half-duplex port with link.');
 
 // --- profile catalogue
 $profile = array_values(array_filter(

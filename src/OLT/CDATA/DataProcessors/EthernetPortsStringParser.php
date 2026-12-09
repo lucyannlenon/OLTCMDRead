@@ -32,7 +32,8 @@ final class EthernetPortsStringParser implements StringParserInterface
                 $link === 'on' ? true : ($link === 'off' ? false : null),
                 EthernetSpeed::toMbps($speed),
                 null,
-                $speed
+                $speed,
+                EthernetSpeed::duplex($speed)
             );
         }
 

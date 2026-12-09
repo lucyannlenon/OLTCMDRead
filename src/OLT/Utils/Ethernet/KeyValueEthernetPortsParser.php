@@ -53,7 +53,8 @@ final class KeyValueEthernetPortsParser implements StringParserInterface
                 $this->linkUp($block),
                 EthernetSpeed::toMbps($speedRaw),
                 $label,
-                $speedRaw
+                $speedRaw,
+                EthernetSpeed::duplex($speedRaw)
             );
         }
 

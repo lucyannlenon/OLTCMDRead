@@ -23,6 +23,19 @@ final class EthernetSpeed
         return $mbps > 0 ? $mbps : null;
     }
 
+    /** "full"/"half" from a negotiated text ("full-1000", "Half-Duplex", "100M/Full", "Auto-Full"). */
+    public static function duplex(?string $text): ?string
+    {
+        if ($text === null) {
+            return null;
+        }
+        if (preg_match('/half/i', $text) === 1) {
+            return 'half';
+        }
+
+        return preg_match('/full/i', $text) === 1 ? 'full' : null;
+    }
+
     public static function raw(?string $text): ?string
     {
         $text = trim((string) $text);
