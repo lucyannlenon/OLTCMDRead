@@ -23,11 +23,15 @@ use LLENON\OltInformation\OLT\Utils\Feature\AbstractOltFeatureProvider;
 use LLENON\OltInformation\OltInterfaces\OnuDiagnosticsInterface;
 use LLENON\OltInformation\OltInterfaces\OnuInventoryInterface;
 use LLENON\OltInformation\OltInterfaces\OnuMacDiscoveryInterface;
+use LLENON\OltInformation\OltInterfaces\OnuEthernetPortsInterface;
+use LLENON\OltInformation\OLT\Utils\Ethernet\EthernetPortsResult;
+use LLENON\OltInformation\OLT\Fiberhome\Command\DataProcessors\EthernetPortsStringParser;
 
 final readonly class FiberhomeFeatureAdapter extends AbstractOltFeatureProvider implements
     OnuInventoryInterface,
     OnuDiagnosticsInterface,
-    OnuMacDiscoveryInterface
+    OnuMacDiscoveryInterface,
+    OnuEthernetPortsInterface
 {
     private ListAllOnuCommand $listOnu;
     private ListUnAuthorizationOnu $listUnauthorized;
@@ -121,6 +125,18 @@ final readonly class FiberhomeFeatureAdapter extends AbstractOltFeatureProvider 
             OltFeature::ETHERNET_STATE,
             new OnuEthernetStatus('up', $this->parseSpeed($entry->speed))
         );
+    }
+
+    public function ethernetPorts(OnuIdentity $onu): OltFeatureResult
+    {
+        $response = $this->connection->exec(sprintf(
+            'LST-ONULANINFO::OLTID=%s,PONID=%s,ONUIDTYPE=MAC,ONUID=%s:CTAG::;',
+            $this->connection->getIpOlt(),
+            $onu->pon,
+            $onu->registrationId
+        ));
+
+        return EthernetPortsResult::from(EthernetPortsResult::parse($response, new EthernetPortsStringParser()));
     }
 
     public function vlan(OnuIdentity $onu): OltFeatureResult

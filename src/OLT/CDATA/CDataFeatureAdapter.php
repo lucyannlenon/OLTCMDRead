@@ -13,6 +13,7 @@ use LLENON\OltInformation\OLT\CDATA\Command\OpticalInfoCommand;
 use LLENON\OltInformation\OLT\Dto\LearnedMacAddress;
 use LLENON\OltInformation\OLT\Dto\MacLocation;
 use LLENON\OltInformation\OLT\Dto\Onu;
+use LLENON\OltInformation\OLT\Dto\OnuEthernetStatus;
 use LLENON\OltInformation\OLT\Dto\OnuIdentity;
 use LLENON\OltInformation\OLT\Dto\OnuOpticalMetrics;
 use LLENON\OltInformation\OLT\Utils\Discovery\OnuRouterMacDiscovery;
@@ -20,11 +21,16 @@ use LLENON\OltInformation\OLT\Utils\Feature\AbstractOltFeatureProvider;
 use LLENON\OltInformation\OltInterfaces\OnuDiagnosticsInterface;
 use LLENON\OltInformation\OltInterfaces\OnuInventoryInterface;
 use LLENON\OltInformation\OltInterfaces\OnuMacDiscoveryInterface;
+use LLENON\OltInformation\OltInterfaces\OnuEthernetPortsInterface;
+use LLENON\OltInformation\OLT\Utils\Ethernet\EthernetPortsResult;
+use LLENON\OltInformation\OLT\CDATA\DataProcessors\EthernetPortsStringParser;
+use LLENON\OltInformation\OLT\CDATA\Support\PonAddress;
 
 final readonly class CDataFeatureAdapter extends AbstractOltFeatureProvider implements
     OnuInventoryInterface,
     OnuDiagnosticsInterface,
-    OnuMacDiscoveryInterface
+    OnuMacDiscoveryInterface,
+    OnuEthernetPortsInterface
 {
     private ListAllOnuCommand $listOnu;
     private ListOnuMacAddressCommand $listMac;
@@ -38,6 +44,7 @@ final readonly class CDataFeatureAdapter extends AbstractOltFeatureProvider impl
             OltFeature::ONU_LOOKUP,
             OltFeature::OPTICAL_SIGNAL,
             OltFeature::TEMPERATURE,
+            OltFeature::ETHERNET_STATE,
             OltFeature::LEARNED_MACS,
             OltFeature::REVERSE_MAC_LOOKUP,
             OltFeature::ROUTER_MAC_DISCOVERY,
@@ -100,7 +107,32 @@ final readonly class CDataFeatureAdapter extends AbstractOltFeatureProvider impl
 
     public function ethernetStatus(OnuIdentity $onu, int $port = 1): OltFeatureResult
     {
-        return $this->unsupported(OltFeature::ETHERNET_STATE);
+        $ports = $this->ethernetPorts($onu);
+        foreach ($ports->value ?? [] as $entry) {
+            if ($entry->port === $port) {
+                return OltFeatureResult::supported(
+                    OltFeature::ETHERNET_STATE,
+                    new OnuEthernetStatus(
+                        $entry->linkUp === null ? 'unknown' : ($entry->linkUp ? 'up' : 'down'),
+                        $entry->speedMbps,
+                        $entry->speedRaw
+                    )
+                );
+            }
+        }
+
+        return OltFeatureResult::unavailable(OltFeature::ETHERNET_STATE, 'ETHERNET_PORT_UNAVAILABLE');
+    }
+
+    public function ethernetPorts(OnuIdentity $onu): OltFeatureResult
+    {
+        $address = PonAddress::fromString($onu->pon);
+        $response = $this->connection->execInEponInterface(
+            $address->frameSlot(),
+            "show ont port state {$address->port} {$onu->onuId} eth all"
+        );
+
+        return EthernetPortsResult::from(EthernetPortsResult::parse($response, new EthernetPortsStringParser()));
     }
 
     public function vlan(OnuIdentity $onu): OltFeatureResult

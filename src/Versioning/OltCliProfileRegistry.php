@@ -77,6 +77,7 @@ final class OltCliProfileRegistry
                     OltFeature::ONU_LOOKUP,
                     OltFeature::OPTICAL_SIGNAL,
                     OltFeature::TEMPERATURE,
+                    OltFeature::ETHERNET_STATE,
                     OltFeature::LEARNED_MACS,
                     OltFeature::REVERSE_MAC_LOOKUP,
                     OltFeature::ROUTER_MAC_DISCOVERY,

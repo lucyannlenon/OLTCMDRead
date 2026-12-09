@@ -23,11 +23,15 @@ use LLENON\OltInformation\OLT\Utils\Feature\AbstractOltFeatureProvider;
 use LLENON\OltInformation\OltInterfaces\OnuDiagnosticsInterface;
 use LLENON\OltInformation\OltInterfaces\OnuInventoryInterface;
 use LLENON\OltInformation\OltInterfaces\OnuMacDiscoveryInterface;
+use LLENON\OltInformation\OltInterfaces\OnuEthernetPortsInterface;
+use LLENON\OltInformation\OLT\Utils\Ethernet\EthernetPortsResult;
+use LLENON\OltInformation\OLT\DATACOM\Command\DataProcessors\EthernetPortsStringParser;
 
 final readonly class DatacomFeatureAdapter extends AbstractOltFeatureProvider implements
     OnuInventoryInterface,
     OnuDiagnosticsInterface,
-    OnuMacDiscoveryInterface
+    OnuMacDiscoveryInterface,
+    OnuEthernetPortsInterface
 {
     private ListOnuCommand $listOnu;
     private ListUnAuthorization $listUnauthorized;
@@ -131,6 +135,13 @@ final readonly class DatacomFeatureAdapter extends AbstractOltFeatureProvider im
             OltFeature::ETHERNET_STATE,
             new OnuEthernetStatus('up', $this->speedMbps($entry->speed), $entry->speed)
         );
+    }
+
+    public function ethernetPorts(OnuIdentity $onu): OltFeatureResult
+    {
+        $response = $this->connection->exec("show interface gpon {$onu->pon} onu {$onu->onuId} ethernet");
+
+        return EthernetPortsResult::from(EthernetPortsResult::parse($response, new EthernetPortsStringParser()));
     }
 
     public function vlan(OnuIdentity $onu): OltFeatureResult

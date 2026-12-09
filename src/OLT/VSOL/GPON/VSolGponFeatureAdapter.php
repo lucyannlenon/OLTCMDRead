@@ -25,11 +25,16 @@ use LLENON\OltInformation\OLT\VSOL\GPON\Connection\VSolGponConnectionInterface;
 use LLENON\OltInformation\OltInterfaces\OnuDiagnosticsInterface;
 use LLENON\OltInformation\OltInterfaces\OnuInventoryInterface;
 use LLENON\OltInformation\OltInterfaces\OnuMacDiscoveryInterface;
+use LLENON\OltInformation\OltInterfaces\OnuEthernetPortsInterface;
+use LLENON\OltInformation\OLT\Utils\Ethernet\EthernetPortsResult;
+use LLENON\OltInformation\OLT\Utils\Ethernet\EthernetSpeed;
+use LLENON\OltInformation\OLT\Utils\Ethernet\KeyValueEthernetPortsParser;
 
 final readonly class VSolGponFeatureAdapter extends AbstractOltFeatureProvider implements
     OnuInventoryInterface,
     OnuDiagnosticsInterface,
-    OnuMacDiscoveryInterface
+    OnuMacDiscoveryInterface,
+    OnuEthernetPortsInterface
 {
     public function __construct(
         private VSolGponConnectionInterface $connection
@@ -114,6 +119,13 @@ final readonly class VSolGponFeatureAdapter extends AbstractOltFeatureProvider i
                     $status->loopStatus
                 )
             );
+    }
+
+    public function ethernetPorts(OnuIdentity $onu): OltFeatureResult
+    {
+        $response = $this->connection->execInPon(EthernetSpeed::ponNumber($onu->pon), "show onu {$onu->onuId} eth");
+
+        return EthernetPortsResult::from(EthernetPortsResult::parse($response, new KeyValueEthernetPortsParser()));
     }
 
     public function vlan(OnuIdentity $onu): OltFeatureResult
