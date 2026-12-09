@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace LLENON\OltInformation\OLT\VSOL\EPON;
 
+use LLENON\OltInformation\OLT\Utils\DeviceType\DeviceTypeParser;
+use LLENON\OltInformation\OLT\Dto\OnuDeviceType;
+use LLENON\OltInformation\OltInterfaces\OnuDeviceTypeInterface;
 use LLENON\OltInformation\Capabilities\OltFeature;
 use LLENON\OltInformation\Capabilities\OltFeatureResult;
 use LLENON\OltInformation\OLT\Dto\MacLocation;
@@ -33,7 +36,8 @@ final readonly class VSolEponFeatureAdapter extends AbstractOltFeatureProvider i
     OnuInventoryInterface,
     OnuDiagnosticsInterface,
     OnuMacDiscoveryInterface,
-    OnuEthernetPortsInterface
+    OnuEthernetPortsInterface,
+    OnuDeviceTypeInterface
 {
     public function __construct(
         private VSolEponConnectionInterface $connection
@@ -130,6 +134,13 @@ final readonly class VSolEponFeatureAdapter extends AbstractOltFeatureProvider i
                     $status->loopStatus
                 )
             );
+    }
+
+    public function deviceType(OnuIdentity $onu): OnuDeviceType
+    {
+        return DeviceTypeParser::capability(
+            $this->connection->execInPon(EthernetSpeed::ponNumber($onu->pon), "show onu {$onu->onuId} ctc cap_2")
+        );
     }
 
     public function ethernetPorts(OnuIdentity $onu): OltFeatureResult

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace LLENON\OltInformation\OLT\ZTE;
 
+use LLENON\OltInformation\OLT\Utils\DeviceType\DeviceTypeParser;
+use LLENON\OltInformation\OLT\Dto\OnuDeviceType;
+use LLENON\OltInformation\OltInterfaces\OnuDeviceTypeInterface;
 use LLENON\OltInformation\Capabilities\OltFeature;
 use LLENON\OltInformation\Capabilities\OltFeatureResult;
 use LLENON\OltInformation\OLT\Dto\OnuEthernetStatus;
@@ -33,7 +36,8 @@ final readonly class ZteFeatureAdapter extends AbstractOltFeatureProvider implem
     OnuInventoryInterface,
     OnuDiagnosticsInterface,
     OnuMacDiscoveryInterface,
-    OnuEthernetPortsInterface
+    OnuEthernetPortsInterface,
+    OnuDeviceTypeInterface
 {
     private ListAllOnuCommand $listOnu;
     private ListUnAuthorization $listUnauthorized;
@@ -126,6 +130,14 @@ final readonly class ZteFeatureAdapter extends AbstractOltFeatureProvider implem
             OltFeature::ETHERNET_STATE,
             new OnuEthernetStatus('up', $this->speedMbps($entry->speed), $entry->speed)
         );
+    }
+
+    public function deviceType(OnuIdentity $onu): OnuDeviceType
+    {
+        $target = "gpon_onu-{$onu->pon}:{$onu->onuId}";
+        $model = DeviceTypeParser::value($this->connection->exec("show gpon remote-onu equip {$target}"), 'Equipment ID');
+
+        return DeviceTypeParser::capability($this->connection->exec("show gpon remote-onu capability {$target}"), $model);
     }
 
     public function ethernetPorts(OnuIdentity $onu): OltFeatureResult

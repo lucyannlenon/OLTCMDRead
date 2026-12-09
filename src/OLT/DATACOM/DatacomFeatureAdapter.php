@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace LLENON\OltInformation\OLT\DATACOM;
 
+use LLENON\OltInformation\OLT\Utils\DeviceType\DeviceTypeParser;
+use LLENON\OltInformation\OLT\Dto\OnuDeviceType;
+use LLENON\OltInformation\OltInterfaces\OnuDeviceTypeInterface;
 use LLENON\OltInformation\Capabilities\OltFeature;
 use LLENON\OltInformation\Capabilities\OltFeatureResult;
 use LLENON\OltInformation\OLT\DATACOM\Command\ListOnuCommand;
@@ -31,7 +34,8 @@ final readonly class DatacomFeatureAdapter extends AbstractOltFeatureProvider im
     OnuInventoryInterface,
     OnuDiagnosticsInterface,
     OnuMacDiscoveryInterface,
-    OnuEthernetPortsInterface
+    OnuEthernetPortsInterface,
+    OnuDeviceTypeInterface
 {
     private ListOnuCommand $listOnu;
     private ListUnAuthorization $listUnauthorized;
@@ -135,6 +139,13 @@ final readonly class DatacomFeatureAdapter extends AbstractOltFeatureProvider im
             OltFeature::ETHERNET_STATE,
             new OnuEthernetStatus('up', $this->speedMbps($entry->speed), $entry->speed)
         );
+    }
+
+    public function deviceType(OnuIdentity $onu): OnuDeviceType
+    {
+        $response = $this->connection->exec("show interface gpon {$onu->pon} onu {$onu->onuId}");
+
+        return new OnuDeviceType(null, null, DeviceTypeParser::value($response, 'Equipment ID'));
     }
 
     public function ethernetPorts(OnuIdentity $onu): OltFeatureResult

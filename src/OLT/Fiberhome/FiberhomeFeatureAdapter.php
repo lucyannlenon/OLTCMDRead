@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace LLENON\OltInformation\OLT\Fiberhome;
 
+use LLENON\OltInformation\OLT\Utils\DeviceType\DeviceTypeParser;
+use LLENON\OltInformation\OLT\Dto\OnuDeviceType;
+use LLENON\OltInformation\OltInterfaces\OnuDeviceTypeInterface;
 use LLENON\OltInformation\Capabilities\OltFeature;
 use LLENON\OltInformation\Capabilities\OltFeatureResult;
 use LLENON\OltInformation\OLT\Dto\Onu;
@@ -31,7 +34,8 @@ final readonly class FiberhomeFeatureAdapter extends AbstractOltFeatureProvider 
     OnuInventoryInterface,
     OnuDiagnosticsInterface,
     OnuMacDiscoveryInterface,
-    OnuEthernetPortsInterface
+    OnuEthernetPortsInterface,
+    OnuDeviceTypeInterface
 {
     private ListAllOnuCommand $listOnu;
     private ListUnAuthorizationOnu $listUnauthorized;
@@ -125,6 +129,18 @@ final readonly class FiberhomeFeatureAdapter extends AbstractOltFeatureProvider 
             OltFeature::ETHERNET_STATE,
             new OnuEthernetStatus('up', $this->parseSpeed($entry->speed))
         );
+    }
+
+    public function deviceType(OnuIdentity $onu): OnuDeviceType
+    {
+        $response = $this->connection->exec(sprintf(
+            'LST-ONU::OLTID=%s,PONID=%s,ONUIDTYPE=MAC,ONUID=%s:CTAG::;',
+            $this->connection->getIpOlt(),
+            $onu->pon,
+            $onu->registrationId
+        ));
+
+        return new OnuDeviceType(null, null, DeviceTypeParser::tl1Column($response, 'ONUTYPE'));
     }
 
     public function ethernetPorts(OnuIdentity $onu): OltFeatureResult

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace LLENON\OltInformation\OLT\CDATA;
 
+use LLENON\OltInformation\OLT\Utils\DeviceType\DeviceTypeParser;
+use LLENON\OltInformation\OLT\Dto\OnuDeviceType;
+use LLENON\OltInformation\OltInterfaces\OnuDeviceTypeInterface;
 use LLENON\OltInformation\Capabilities\OltFeature;
 use LLENON\OltInformation\Capabilities\OltFeatureResult;
 use LLENON\OltInformation\OLT\CDATA\Command\ListAllOnuCommand;
@@ -30,7 +33,8 @@ final readonly class CDataFeatureAdapter extends AbstractOltFeatureProvider impl
     OnuInventoryInterface,
     OnuDiagnosticsInterface,
     OnuMacDiscoveryInterface,
-    OnuEthernetPortsInterface
+    OnuEthernetPortsInterface,
+    OnuDeviceTypeInterface
 {
     private ListAllOnuCommand $listOnu;
     private ListOnuMacAddressCommand $listMac;
@@ -122,6 +126,16 @@ final readonly class CDataFeatureAdapter extends AbstractOltFeatureProvider impl
         }
 
         return OltFeatureResult::unavailable(OltFeature::ETHERNET_STATE, 'ETHERNET_PORT_UNAVAILABLE');
+    }
+
+    public function deviceType(OnuIdentity $onu): OnuDeviceType
+    {
+        $address = PonAddress::fromString($onu->pon);
+
+        return DeviceTypeParser::capability($this->connection->execInEponInterface(
+            $address->frameSlot(),
+            "show ont capability {$address->port} {$onu->onuId}"
+        ));
     }
 
     public function ethernetPorts(OnuIdentity $onu): OltFeatureResult
