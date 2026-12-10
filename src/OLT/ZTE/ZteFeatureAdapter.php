@@ -7,6 +7,8 @@ namespace LLENON\OltInformation\OLT\ZTE;
 use LLENON\OltInformation\OLT\Utils\DeviceType\DeviceTypeParser;
 use LLENON\OltInformation\OLT\Dto\OnuDeviceType;
 use LLENON\OltInformation\OltInterfaces\OnuDeviceTypeInterface;
+use LLENON\OltInformation\OltInterfaces\PonSignalInterface;
+use LLENON\OltInformation\OLT\Utils\Signal\PonSignalParser;
 use LLENON\OltInformation\Capabilities\OltFeature;
 use LLENON\OltInformation\Capabilities\OltFeatureResult;
 use LLENON\OltInformation\OLT\Dto\OnuEthernetStatus;
@@ -37,7 +39,8 @@ final readonly class ZteFeatureAdapter extends AbstractOltFeatureProvider implem
     OnuDiagnosticsInterface,
     OnuMacDiscoveryInterface,
     OnuEthernetPortsInterface,
-    OnuDeviceTypeInterface
+    OnuDeviceTypeInterface,
+    PonSignalInterface
 {
     private ListAllOnuCommand $listOnu;
     private ListUnAuthorization $listUnauthorized;
@@ -130,6 +133,21 @@ final readonly class ZteFeatureAdapter extends AbstractOltFeatureProvider implem
             OltFeature::ETHERNET_STATE,
             new OnuEthernetStatus('up', $this->speedMbps($entry->speed), $entry->speed)
         );
+    }
+
+    public function ponSignals(string $pon): OltFeatureResult
+    {
+        $onuRx = PonSignalParser::zte($this->connection->exec("show pon power onu-rx gpon_olt-{$pon}"));
+        if ($onuRx === null) {
+            return PonSignalParser::result(null);
+        }
+        try {
+            $oltRx = PonSignalParser::zte($this->connection->exec("show pon power olt-rx gpon_olt-{$pon}"));
+        } catch (\Throwable) {
+            $oltRx = null;
+        }
+
+        return PonSignalParser::result($onuRx, $oltRx);
     }
 
     public function deviceType(OnuIdentity $onu): OnuDeviceType

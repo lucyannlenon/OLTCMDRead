@@ -7,6 +7,8 @@ namespace LLENON\OltInformation\OLT\VSOL\GPON;
 use LLENON\OltInformation\OLT\Utils\DeviceType\DeviceTypeParser;
 use LLENON\OltInformation\OLT\Dto\OnuDeviceType;
 use LLENON\OltInformation\OltInterfaces\OnuDeviceTypeInterface;
+use LLENON\OltInformation\OltInterfaces\PonSignalInterface;
+use LLENON\OltInformation\OLT\Utils\Signal\PonSignalParser;
 use LLENON\OltInformation\Capabilities\OltFeature;
 use LLENON\OltInformation\Capabilities\OltFeatureResult;
 use LLENON\OltInformation\OLT\Dto\MacLocation;
@@ -38,7 +40,8 @@ final readonly class VSolGponFeatureAdapter extends AbstractOltFeatureProvider i
     OnuDiagnosticsInterface,
     OnuMacDiscoveryInterface,
     OnuEthernetPortsInterface,
-    OnuDeviceTypeInterface
+    OnuDeviceTypeInterface,
+    PonSignalInterface
 {
     public function __construct(
         private VSolGponConnectionInterface $connection
@@ -123,6 +126,15 @@ final readonly class VSolGponFeatureAdapter extends AbstractOltFeatureProvider i
                     $status->loopStatus
                 )
             );
+    }
+
+    public function ponSignals(string $pon): OltFeatureResult
+    {
+        $response = $this->connection->execInPon(EthernetSpeed::ponNumber($pon), 'show onu 1-128 optical_info');
+        $readings = PonSignalParser::vsolGpon($response);
+        $unattributed = $readings === null && is_string($response) && preg_match('/Rx optical level/i', $response) === 1;
+
+        return PonSignalParser::result($readings, null, $unattributed ? 'PON_SIGNAL_UNIDENTIFIED' : 'PON_SIGNAL_UNAVAILABLE');
     }
 
     public function deviceType(OnuIdentity $onu): OnuDeviceType

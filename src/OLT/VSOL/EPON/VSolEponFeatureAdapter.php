@@ -7,6 +7,8 @@ namespace LLENON\OltInformation\OLT\VSOL\EPON;
 use LLENON\OltInformation\OLT\Utils\DeviceType\DeviceTypeParser;
 use LLENON\OltInformation\OLT\Dto\OnuDeviceType;
 use LLENON\OltInformation\OltInterfaces\OnuDeviceTypeInterface;
+use LLENON\OltInformation\OltInterfaces\PonSignalInterface;
+use LLENON\OltInformation\OLT\Utils\Signal\PonSignalParser;
 use LLENON\OltInformation\Capabilities\OltFeature;
 use LLENON\OltInformation\Capabilities\OltFeatureResult;
 use LLENON\OltInformation\OLT\Dto\MacLocation;
@@ -37,7 +39,8 @@ final readonly class VSolEponFeatureAdapter extends AbstractOltFeatureProvider i
     OnuDiagnosticsInterface,
     OnuMacDiscoveryInterface,
     OnuEthernetPortsInterface,
-    OnuDeviceTypeInterface
+    OnuDeviceTypeInterface,
+    PonSignalInterface
 {
     public function __construct(
         private VSolEponConnectionInterface $connection
@@ -134,6 +137,13 @@ final readonly class VSolEponFeatureAdapter extends AbstractOltFeatureProvider i
                     $status->loopStatus
                 )
             );
+    }
+
+    public function ponSignals(string $pon): OltFeatureResult
+    {
+        return PonSignalParser::result(PonSignalParser::vsolEpon(
+            $this->connection->exec('show onu opm-diag pon ' . EthernetSpeed::ponNumber($pon))
+        ));
     }
 
     public function deviceType(OnuIdentity $onu): OnuDeviceType
