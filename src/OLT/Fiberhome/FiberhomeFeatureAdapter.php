@@ -7,6 +7,7 @@ namespace LLENON\OltInformation\OLT\Fiberhome;
 use LLENON\OltInformation\OLT\Utils\DeviceType\DeviceTypeParser;
 use LLENON\OltInformation\OLT\Dto\OnuDeviceType;
 use LLENON\OltInformation\OltInterfaces\OnuDeviceTypeInterface;
+use LLENON\OltInformation\OltInterfaces\OnuRxSignalInterface;
 use LLENON\OltInformation\Capabilities\OltFeature;
 use LLENON\OltInformation\Capabilities\OltFeatureResult;
 use LLENON\OltInformation\OLT\Dto\Onu;
@@ -35,7 +36,8 @@ final readonly class FiberhomeFeatureAdapter extends AbstractOltFeatureProvider 
     OnuDiagnosticsInterface,
     OnuMacDiscoveryInterface,
     OnuEthernetPortsInterface,
-    OnuDeviceTypeInterface
+    OnuDeviceTypeInterface,
+    OnuRxSignalInterface
 {
     private ListAllOnuCommand $listOnu;
     private ListUnAuthorizationOnu $listUnauthorized;
@@ -129,6 +131,17 @@ final readonly class FiberhomeFeatureAdapter extends AbstractOltFeatureProvider 
             OltFeature::ETHERNET_STATE,
             new OnuEthernetStatus('up', $this->parseSpeed($entry->speed))
         );
+    }
+
+    public function onuRxDbm(OnuIdentity $onu): ?float
+    {
+        try {
+            $rx = $this->signal->execute($onu->pon, $onu->registrationId);
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return $rx === 0.0 ? null : $rx;
     }
 
     public function deviceType(OnuIdentity $onu): OnuDeviceType
